@@ -1,2 +1,2 @@
 import numpy as np
-print("NumPy versione:", np.__version__)
+print("hello world")
