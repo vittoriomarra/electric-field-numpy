@@ -1,31 +1,19 @@
 import numpy as np
 import time
 
-#define the space
-x=np.linspace(-5,5,200)
-y=np.linspace(-5,5,200)
-X, Y=np.meshgrid(x,y)
-
-# 10 charges' positions and magnitudes ('1' -> e ; '-1' -> -e)
-rng=np.random.default_rng()
-qx=rng.choice(x, 10)
-qy=rng.choice(y, 10)
-q=rng.choice((-1,1), 10)
-
-
-def compute_field_loops(X, Y, q, qx, qy):
+def compute_field_loops(X, Y, q, qx, qy, N):
     
     #setting the matrices needed
-    dx=np.ones((200,200,10))
-    dy=np.ones((200,200,10))
-    r=np.ones((200,200,10))
-    V=np.ones((200,200,10))
-    Ex=np.ones((200,200,10))
-    Ey=np.ones((200,200,10))
+    dx=np.ones((200,200,N))
+    dy=np.ones((200,200,N))
+    r=np.ones((200,200,N))
+    V=np.ones((200,200,N))
+    Ex=np.ones((200,200,N))
+    Ey=np.ones((200,200,N))
 
     for i in range(200):
         for j in range(200):
-            for k in range(10):
+            for k in range(N):
                 #distances from the charges (we sum a 0.0001 to manage r=0)
                 dx[i][j][k]=X[i][j]-qx[k]
                 dy[i][j][k]=Y[i][j]-qy[k]
@@ -41,7 +29,7 @@ def compute_field_loops(X, Y, q, qx, qy):
     #principle of superposition
     for i in range(200):
         for j in range(200):
-            for k in range(10):
+            for k in range(N):
                 V_tot[i][j]+=V[i][j][k]
                 Ex_tot[i][j]+=V[i][j][k]
                 Ey_tot[i][j]+=V[i][j][k]
@@ -66,20 +54,38 @@ def compute_field_vectorized(X, Y, q, qx, qy):
 
     return (V_tot, Ex_tot, Ey_tot)
 
-#time of execution
-t1 = time.perf_counter()
-V1, Ex1, Ey1 = compute_field_loops(X, Y, q, qx, qy)
-dt_1 = time.perf_counter() - t1
-t2 = time.perf_counter()
-V2, Ex2, Ey2 = compute_field_vectorized(X, Y, q, qx, qy)
-dt_2 = time.perf_counter() - t2
+def benchmark(X, Y, N):
+    # N charges' positions and magnitudes ('1' -> e ; '-1' -> -e)
+    rng=np.random.default_rng()
+    qx=rng.choice(x, N)
+    qy=rng.choice(y, N)
+    q=rng.choice((-1,1), N)
 
-print(f'Time of execution with loops: {dt_1}')
-print(f'Time of execution with vectorization: {dt_2}')
-print(f'Time saved with Numpy: {round((dt_1-dt_2)*100/dt_1, ndigits=2)}%')
+    #timing the two methods
+    t0 = time.perf_counter()
+    V1, Ex1, Ey1 = compute_field_loops(X, Y, q, qx, qy, N)
+    t_loop = time.perf_counter() - t0
+    t1 = time.perf_counter()
+    V2, Ex2, Ey2 = compute_field_vectorized(X, Y, q, qx, qy)
+    t_vec = time.perf_counter() - t1
 
-#check if both methods yield approximately the same results
-if np.allclose(V1,V2):
-    print('Results from the two methods are approximately the same')
-else:
-    print('ERROR: the two methods yield different results')
+    #check if the two methods yield the same results
+    if np.allclose(V1, V2): 
+        pass
+    else:
+        print('Error: the two methods yield different results')
+        exit()
+    
+    return (t_loop, t_vec)
+
+def simulation(X, Y, list_of_N):
+    for N in list_of_N:
+        t_loop, t_vec = benchmark(X, Y, N)
+        print(f'N={N}: t_loop={t_loop}, t_vec={t_vec}, speedup={round((t_loop-t_vec)*100/t_loop, ndigits=2)}%')
+
+#define the space
+x=np.linspace(-5,5,200)
+y=np.linspace(-5,5,200)
+X, Y=np.meshgrid(x,y)
+
+simulation(X, Y, [10, 50, 100])
